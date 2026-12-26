@@ -1,60 +1,92 @@
-# Krikbuzz Live
+# 🏏 Krikbuzz Live
 
-A real-time cricket match centre with AI.
+A real-time cricket match centre with AI. Fans follow a simulated match ball by ball, predict each over, chat and ask questions about the game.
 
 **Live demo:** https://krikbuzz-i981.onrender.com
+The free server sleeps when idle, so the first load can take about a minute.
+
+**Design details:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ## Features
-- Live scoreboard and ball-by-ball feed over WebSockets
-- Reconnect replay, so no ball is missed
-- Over predictions with a live leaderboard
-- Fan chat with rate limiting and AI moderation
-- AI commentary and "Ask the match"
-- Fan and admin roles, enforced on the server
+
+| Area | What it does |
+|---|---|
+| Live scoreboard | Runs, wickets, overs, run rate and chase target |
+| Ball-by-ball feed | Every delivery, with batting and bowling figures |
+| Realtime | WebSocket updates with replay after reconnecting |
+| Predictions | Guess the runs in the next over and climb the leaderboard |
+| Fan chat | Live messages with rate limiting and moderation |
+| AI | Commentary and "Ask the match" |
+| Accounts | Fan and admin roles, checked on the server |
 
 ## Tech stack
-Node.js, `ws`, SQLite, HTML/CSS/JavaScript, Groq LLM
+- **Backend:** Node.js, built-in HTTP server, `ws`
+- **Database:** SQLite (`node:sqlite`)
+- **Frontend:** HTML, CSS and JavaScript
+- **AI:** Groq (`openai/gpt-oss-20b`)
+- **Hosting:** Render
 
-## Run locally
-Needs Node 22.13 or later.
+## Getting started
+Needs Node.js 22.13 or later.
 
-```
+```bash
+git clone https://github.com/shaz-dr24/krikbuzz.git
+cd krikbuzz
 npm install
 npm start
 ```
 
 Open http://localhost:3000
 
-## Environment variables
+## Configuration
 
-| Variable | Purpose |
-|---|---|
-| `JWT_SECRET` | Signs login tokens |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Creates the admin account |
-| `LLM_KEY`, `LLM_MODEL` | Enables the AI features |
-| `LLM_URL` | Other OpenAI-compatible endpoint (optional) |
-| `DB_FILE`, `BALL_MS`, `PORT` | Database path, ball interval, port (optional) |
+| Variable | Required | Purpose |
+|---|---|---|
+| `JWT_SECRET` | In production | Signs login tokens |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | For admin | Creates the admin account |
+| `LLM_KEY`, `LLM_MODEL` | For AI | Enables the LLM |
+| `LLM_URL` | No | Another OpenAI-compatible endpoint |
+| `BALL_MS` | No | Time between balls (default 2500) |
+| `DB_FILE` | No | Database file path |
+| `PORT` | No | Server port (default 3000) |
 
-## Architecture
-One Node process runs the HTTP API, WebSocket hub, ball simulator and SQLite database.
+Without an LLM key, the app uses plain commentary, keyword matching and a word list.
 
-- Every ball is stored with an increasing `seq`. A reconnecting client gets all balls after its last `seq` before live ones.
-- Predictions lock when the over starts, with one per fan per over (10 points for the right range, 3 for the next one).
-- Commentary is sent as a plain line first and replaced by the AI line, so the feed never waits.
-- For "Ask the match", the LLM only identifies the question type. Code calculates every number.
+## How to play
+1. Sign up or log in.
+2. Before an over starts, pick **0-5**, **6-10** or **11+** runs.
+3. Earn **10 points** for the right range, or **3** for a neighbouring one.
+4. Chat with other fans, or ask "Who is the top scorer?"
 
-## API
+## API reference
+Protected routes need the header `Authorization: Bearer <token>`.
 
-| Method | Endpoint |
-|---|---|
-| GET | `/api/health` |
-| POST | `/api/auth/signup`, `/api/auth/login` |
-| GET | `/api/matches`, `/api/matches/:id/balls?since=<seq>`, `/api/matches/:id/leaderboard` |
-| POST | `/api/matches/:id/predictions`, `/api/matches/:id/chat`, `/api/matches/:id/ask` |
-| POST | `/api/matches/:id/simulate` (admin only) |
-| WebSocket | `/ws?matchId=demo&since=<seq>` |
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | `/api/health` | Public |
+| POST | `/api/auth/signup` | Public |
+| POST | `/api/auth/login` | Public |
+| GET | `/api/matches` | Public |
+| GET | `/api/matches/:id/balls?since=<seq>` | Public |
+| GET | `/api/matches/:id/leaderboard` | Public |
+| POST | `/api/matches/:id/predictions` | Logged in |
+| POST | `/api/matches/:id/chat` | Logged in |
+| POST | `/api/matches/:id/ask` | Logged in |
+| POST | `/api/matches/:id/simulate` | Admin |
+| WebSocket | `/ws?matchId=demo&since=<seq>` | Public |
+
+## Project structure
+
+```
+krikbuzz/
+├── server.js          # API, WebSocket hub, simulator, AI
+├── public/index.html  # Web client
+├── package.json
+├── README.md
+└── ARCHITECTURE.md
+```
 
 ## Known limitations
-- On free hosting, SQLite data is lost on restart.
-- Runs as a single instance (no Redis scaling).
-- "Ask the match" covers a limited set of questions.
+- Data is lost on restart on free hosting.
+- Runs as a single instance.
+- "Ask the match" supports a limited set of questions.
